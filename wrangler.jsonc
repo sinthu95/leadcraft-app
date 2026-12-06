@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "leadcraft-app",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Stündlicher Lauf: Wiedervorlagen, Zahlen-Sync, Optimierung, Erinnerungen.
+  // Am 1. des Monats zusätzlich Abrechnung und Monatsbericht (idempotent über job_runs).
+  "triggers": { "crons": ["17 * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "leadcraft", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "leadcraft-files" }
+  ],
+  "vars": {
+    // "true": keine echten Anzeigen, Nachrichten, Anrufe oder Rechnungen. Live erst nach bewusster Umstellung.
+    "DEMO_MODE": "true",
+    "APP_URL": "http://localhost:8787"
+  }
+  // Geheimnisse (nie im Repo): OPERATOR_PASSWORD_HASH, SESSION_SECRET, WEBHOOK_SECRET,
+  // META_ACCESS_TOKEN, LEXOFFICE_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID,
+  // RESEND_API_KEY, ANTHROPIC_API_KEY, TWILIO_* – siehe docs/INTEGRATIONEN.md
+}
