@@ -74,15 +74,19 @@ auth.post('/logout', async (c) => {
  * Ersteinrichtung: nur solange kein Passwort existiert, und nur lokal oder im Demomodus.
  * Im Livebetrieb wird das Passwort als Secret OPERATOR_PASSWORD_HASH gesetzt (npm run passwort).
  */
-function setupAllowed(c: C) {
+function setupAllowed(c: C, code?: string) {
   const host = new URL(c.req.url).hostname;
-  return ctxOf(c).demo || host === 'localhost' || host === '127.0.0.1';
+  if (host === 'localhost' || host === '127.0.0.1') return true;
+  // Online: Ersteinrichtung nur mit dem Einrichtungscode, damit niemand vor dir ein Passwort setzt
+  const expected = ctxOf(c).env.SETUP_CODE;
+  return ctxOf(c).demo && !!expected && code === expected;
 }
 
 auth.get('/einrichtung', async (c) => {
   const ctx = ctxOf(c);
   if (await storedHash(ctx)) return c.redirect('/login');
-  if (!setupAllowed(c)) return c.text('Bitte OPERATOR_PASSWORD_HASH als Secret setzen (siehe README).', 403);
+  const code = c.req.query('code') ?? '';
+  if (!setupAllowed(c, code)) return c.text('Einrichtung nur mit dem Link, den du von Claude bekommen hast (oder OPERATOR_PASSWORD_HASH als Secret setzen, siehe README).', 403);
   const err = c.req.query('err');
   return c.html(
     <Shell title="Einrichtung">
@@ -90,6 +94,7 @@ auth.get('/einrichtung', async (c) => {
       <p>Lege dein Passwort für die private App fest. Nur du hast Zugang.</p>
       {err ? <div class="flash err">{err}</div> : null}
       <form method="post" action="/einrichtung" class="stack card">
+        <input type="hidden" name="code" value={code} />
         <label>
           Neues Passwort <span class="muted">(mind. 12 Zeichen)</span>
           <input type="password" name="password" autocomplete="new-password" minlength={12} required />
@@ -102,12 +107,12 @@ auth.get('/einrichtung', async (c) => {
 
 auth.post('/einrichtung', async (c) => {
   const ctx = ctxOf(c);
-  if (!setupAllowed(c)) return c.text('Nicht erlaubt', 403);
   const body = await c.req.parseBody();
+  if (!setupAllowed(c, str(body.code))) return c.text('Nicht erlaubt', 403);
   try {
     await setupPassword(ctx, str(body.password));
   } catch (e: any) {
-    return c.redirect('/einrichtung?err=' + encodeURIComponent(e.message), 303);
+    return c.redirect(`/einrichtung?code=${encodeURIComponent(str(body.code))}&err=` + encodeURIComponent(e.message), 303);
   }
   const token = await createSession(ctx, c.req.header('user-agent') ?? null);
   setCookie(c, SESSION_COOKIE, token, cookieOpts(c));

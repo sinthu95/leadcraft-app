@@ -211,7 +211,8 @@ export async function storeAsset(
   o: { kind: string; title?: string; uploadedBy: 'inhaber' | 'kunde' | 'agent'; usage?: Record<string, boolean>; status?: string; meta?: Record<string, unknown>; docRequestId?: string | null; supersedes?: string | null },
 ): Promise<Asset> {
   if (!ALLOWED_UPLOAD_TYPES.has(file.type)) throw new UserError(`Dateityp ${file.type || 'unbekannt'} wird nicht angenommen (erlaubt: JPG, PNG, WebP, SVG, PDF, DOCX, TXT).`);
-  if (file.data.byteLength > MAX_UPLOAD_BYTES) throw new UserError('Datei ist größer als 20 MB.');
+  const limit = Math.min(MAX_UPLOAD_BYTES, ctx.files.maxBytes);
+  if (file.data.byteLength > limit) throw new UserError(`Datei ist größer als ${limit >= 10_000_000 ? '20 MB' : '1,5 MB (Dateispeicher R2 ist noch nicht aktiviert)'}.`);
   const bytes = new Uint8Array(file.data);
   const sha = await sha256Hex(bytes);
   // Doppelte Uploads derselben Datei im selben Projekt erkennen

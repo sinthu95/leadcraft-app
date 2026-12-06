@@ -1,10 +1,12 @@
+import { type FileStore, d1Store, r2Store } from './filestore';
 /**
  * Kern: Umgebung, Kontext je Anfrage, IDs, Uhr (mit Demo-Zeitsprung), JSON- und Geldhelfer, Protokoll.
  */
 
 export interface Env {
   DB: D1Database;
-  FILES: R2Bucket;
+  FILES?: R2Bucket;
+  SETUP_CODE?: string;
   DEMO_MODE?: string;
   APP_URL?: string;
   OPERATOR_PASSWORD_HASH?: string;
@@ -23,7 +25,7 @@ export interface Env {
 export interface Ctx {
   env: Env;
   db: D1Database;
-  files: R2Bucket;
+  files: FileStore;
   demo: boolean;
   /** Aktuelle Zeit der App. Im Demomodus um den eingestellten Zeitsprung verschoben. */
   now: Date;
@@ -38,7 +40,7 @@ export async function makeCtx(env: Env, real = new Date()): Promise<Ctx> {
     const h = row ? Number(row.value) : 0;
     if (h) now = new Date(real.getTime() + h * 3600_000);
   }
-  return { env, db: env.DB, files: env.FILES, demo, now, appUrl: env.APP_URL ?? 'http://localhost:8787' };
+  return { env, db: env.DB, files: env.FILES ? r2Store(env.FILES) : d1Store(env.DB), demo, now, appUrl: env.APP_URL ?? 'http://localhost:8787' };
 }
 
 export const iso = (d: Date) => d.toISOString();

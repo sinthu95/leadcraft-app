@@ -8,15 +8,19 @@
   // Am 1. des Monats zusätzlich Abrechnung und Monatsbericht (idempotent über job_runs).
   "triggers": { "crons": ["17 * * * *"] },
   "d1_databases": [
-    { "binding": "DB", "database_name": "leadcraft", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "leadcraft", "database_id": "cf822f85-7c6f-4afb-b340-24dff0be3965", "migrations_dir": "migrations" }
   ],
-  "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "leadcraft-files" }
-  ],
+  // R2 ist im Cloudflare-Konto noch nicht aktiviert. Bis dahin liegen Dateien in D1 (max. 1,5 MB je Datei).
+  // Nach Aktivierung: Bucket "leadcraft-files" anlegen und diese Zeilen wieder einkommentieren.
+  // "r2_buckets": [
+  //   { "binding": "FILES", "bucket_name": "leadcraft-files" }
+  // ],
   "vars": {
     // "true": keine echten Anzeigen, Nachrichten, Anrufe oder Rechnungen. Live erst nach bewusster Umstellung.
     "DEMO_MODE": "true",
-    "APP_URL": "http://localhost:8787"
+    "APP_URL": "http://localhost:8787",
+    // Einmaliger Code für die Ersteinrichtung des Passworts online (/einrichtung?code=...). Repo ist privat.
+    "SETUP_CODE": "SJNfM8Z99XaIP_u7o9vWuDKz"
   }
   // Geheimnisse (nie im Repo): OPERATOR_PASSWORD_HASH, SESSION_SECRET, WEBHOOK_SECRET,
   // META_ACCESS_TOKEN, LEXOFFICE_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID,
