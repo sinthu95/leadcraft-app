@@ -8,7 +8,8 @@ import type { Ctx } from '../lib/core';
 import { audit, getSetting, setSetting } from '../lib/core';
 import { setFact } from './facts';
 import { addNote } from './briefing';
-import { createClient, createProject, seedServices, storeAsset } from './projects';
+import { bookService, createClient, createProject, seedServices, storeAsset } from './projects';
+import { createAgent, currentConfig, publishAndActivate, runTests, saveConfig, setCostLimit, addSlots } from './agents';
 
 export async function advanceDemoClock(ctx: Ctx, hours: number) {
   const cur = Number((await getSetting(ctx, 'demo_offset_hours')) ?? '0');
@@ -104,6 +105,9 @@ export async function seedDemo(ctx: Ctx) {
   await setFact(ctx, p1, 'uebergabe.kontakt', { options: ['WhatsApp: 0162 8889777', 'SMS: 0162 8889777', 'E-Mail: info@immocheck-nrw.de'], note: 'Nummern von der Website – bitte mit Daniel klären, welcher Weg gilt.' }, 'vorschlag', 'website', 'app');
   await setFact(ctx, p1, 'kampagne.budget', { options: ['1.000 €'], note: '1.000 € für den ersten Monat sind ein Planungsbeispiel, keine Freigabe.' }, 'vorschlag', 'inhaber', 'app');
 
+  // KI-Agenten im Testbetrieb (nicht berechnet), damit die Demo-Szenarien laufen. Werte sind als Demo markiert.
+  await seedDemoAgents(ctx, p1);
+
   // ---- Projekt 2: Musterdach GmbH (frei erfundener Interessent) ----
   const muster = await createClient(ctx, { name: 'Musterdach GmbH (Demo)', contact_name: 'Petra Muster', kind: 'interessent', email: 'petra@musterdach.example', phone: '0201 000000', notes: 'Frei erfundener Demo-Interessent.' });
   const p2 = await createProject(ctx, { clientId: muster, name: 'Musterdach · Neukundengewinnung', phase: 'vertrieb' });
@@ -115,4 +119,30 @@ export async function seedDemo(ctx: Ctx) {
 
   await setSetting(ctx, 'seeded', new Date().toISOString());
   await audit(ctx, null, 'system', 'demo_daten_angelegt');
+}
+
+async function seedDemoAgents(ctx: Ctx, pid: string) {
+  for (const type of ['email', 'telefon', 'termin'] as const) {
+    await bookService(ctx, pid, `agent_${type}`, 'test');
+    const aid = await createAgent(ctx, pid, type);
+    const cfg = (await currentConfig(ctx, aid))!.config;
+    cfg.hours = 'Mo–Fr 9–17 Uhr (Demo-Wert, mit Daniel klären)';
+    cfg.faq = [
+      {
+        id: 'unterlagen',
+        q: 'welche unterlagen, unterlagen mitbringen, dokumente',
+        a: 'Hilfreich sind Grundbuchauszug, Flurkarte, Baupläne, Wohnflächenberechnung und Energieausweis. Fehlt etwas, klären wir das gemeinsam. (Demo-Text)',
+        approved: true,
+      },
+    ];
+    cfg.autoSend = type === 'email';
+    await saveConfig(ctx, pid, aid, cfg, 'Demo-Einrichtung');
+    await runTests(ctx, pid, aid);
+    await setCostLimit(ctx, pid, aid, 5000);
+    await publishAndActivate(ctx, pid, aid, 'test');
+  }
+  // Freie Termine ab übermorgen, 10 Uhr
+  const d = new Date(ctx.now.getTime() + 2 * 86400_000);
+  d.setUTCHours(9, 0, 0, 0);
+  await addSlots(ctx, pid, d.toISOString(), 10, 60);
 }

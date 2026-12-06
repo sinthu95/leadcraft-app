@@ -8,6 +8,7 @@ import { drainOutbox } from './lib/outbox';
 import { advanceProject } from './domain/assistant';
 import { enforceLimits, runOptimization } from './domain/ads';
 import { monthlyBillingRun } from './domain/billing';
+import { runAgentJobs } from './domain/agents';
 
 export async function runScheduled(ctx: Ctx) {
   const projects = (await ctx.db.prepare(`SELECT id, name, phase AS status FROM projects WHERE phase NOT IN ('archiviert')`).all<{ id: string; name: string; status: string }>()).results;
@@ -28,6 +29,7 @@ export async function runScheduled(ctx: Ctx) {
       });
     }
   }
+  await runAgentJobs(ctx);
   await drainOutbox(ctx);
 
   // Monatslauf ab dem 1. eines Monats für den Vormonat (idempotent über job_runs)

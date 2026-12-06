@@ -522,7 +522,7 @@ export async function simulateDays(ctx: Ctx, pid: string, days: number) {
   const creatives = (await ctx.db.prepare(`SELECT * FROM creatives WHERE campaign_id=? ORDER BY label`).bind(c.id).all<any>()).results;
   const totalDays = Math.max(1, Math.round((new Date(c.end_date).getTime() - new Date(c.start_date).getTime()) / 86400_000) + 1);
   const dailyTotal = Math.floor(c.platform_cap_cents / totalDays);
-  const profile: Record<string, { cpl: number; q: number }> = { 'Motiv A': { cpl: 1400, q: 0.3 }, 'Motiv B': { cpl: 2300, q: 0.75 } };
+  const profile: Record<string, { cpl: number; q: number }> = { 'Motiv A': { cpl: 1400, q: 0.2 }, 'Motiv B': { cpl: 2300, q: 0.7 } };
   const seedRand = (s: string) => {
     let h = 2166136261;
     for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -539,7 +539,7 @@ export async function simulateDays(ctx: Ctx, pid: string, days: number) {
     const capLeft = c.platform_cap_cents - spentSoFar;
     if (capLeft <= 0) break; // Plattformlimit: keine Ausgaben darüber
     for (const cr of creatives) {
-      const rnd = seedRand(cr.id + dateStr);
+      const rnd = seedRand(cr.label + dateStr);
       const pr = profile[cr.label] ?? { cpl: 2000, q: 0.5 };
       const spend = Math.min(Math.floor((dailyTotal * cr.budget_share_bp) / 10000), Math.floor(capLeft * (cr.budget_share_bp / 10000)));
       const exp = spend / pr.cpl;

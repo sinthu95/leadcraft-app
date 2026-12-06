@@ -54,7 +54,7 @@ export async function buildToday(ctx: Ctx): Promise<TodayView> {
       projectName: l.project_id ? pname.get(l.project_id) : 'Quelle unbekannt',
       clientName: l.project_id ? cname.get(l.project_id) : undefined,
       title: `Neue Anfrage (${SOURCE_LABEL[l.source] ?? l.source})${l.duplicate_of ? ' · mögliche Dublette' : ''}`,
-      question: `${l.object_type ? l.object_type + ': ' : ''}${l.concern ?? 'Anliegen nicht angegeben'}. Qualifiziert, Rückfrage, unpassend oder zur Übergabe freigeben?`,
+      question: `${l.object_type ? l.object_type + ': ' : ''}${(l.concern ?? 'Anliegen nicht angegeben').slice(0, 200).replace(/[.!?\s]+$/, '')}. Qualifiziert, Rückfrage, unpassend oder zur Übergabe freigeben?`,
       action: { label: 'Prüfen', href: `/posteingang/${l.id}` },
       priority: l.project_id ? 10 : 11,
     });
@@ -70,9 +70,17 @@ export async function buildToday(ctx: Ctx): Promise<TodayView> {
     cards.push({ kind: 'fehler', projectId: e.project_id, projectName: e.project_id ? pname.get(e.project_id) : undefined, title: e.title, question: `${e.body}${e.next_action ? ' Nächster Schritt: ' + e.next_action : ''}`, action: { label: 'Ansehen', href: e.link ?? '/posteingang' }, secondary: { label: 'Erledigt', href: `/meldung/${e.id}/erledigt` }, priority: e.kind === 'fehler' ? 12 : 22 });
 
   // 4. Agenten-Vorgänge zur Prüfung
-  const esc = await ctx.db.prepare(`SELECT m.*, t.agent_id, t.project_id FROM agent_messages m JOIN agent_threads t ON t.id=m.thread_id WHERE m.status='zur_pruefung' AND t.is_test=0 ORDER BY m.created_at`).all<any>();
+  const esc = await ctx.db
+    .prepare(
+      `SELECT t.id AS thread_id, t.project_id, t.category, COUNT(*) n,
+         (SELECT body FROM agent_messages i WHERE i.thread_id=t.id AND i.direction='ein' ORDER BY i.created_at DESC LIMIT 1) AS inbound
+       FROM agent_messages m JOIN agent_threads t ON t.id=m.thread_id
+       WHERE m.status='zur_pruefung' AND t.is_test=0 GROUP BY t.id ORDER BY MIN(m.created_at)`,
+    )
+    .all<any>();
+  const CAT: Record<string, string> = { preisanfrage: 'Preisfrage ohne bestätigten Preis – Rückfrage an dich', neue_anfrage: 'Antwortentwurf auf neue Anfrage prüfen', termin: 'Terminvorschlag prüfen', unterlagen: 'Unterlagen eingegangen – Antwort prüfen', standardfrage: 'Standardantwort prüfen' };
   for (const m of esc.results)
-    cards.push({ kind: 'freigabe', projectId: m.project_id, projectName: pname.get(m.project_id), clientName: cname.get(m.project_id), title: 'Agent braucht deine Entscheidung', question: m.body.split('\n')[0].slice(0, 220), action: { label: 'Vorgang öffnen', href: `/agenten/vorgang/${m.thread_id}` }, priority: 14 });
+    cards.push({ kind: 'freigabe', projectId: m.project_id, projectName: pname.get(m.project_id), clientName: cname.get(m.project_id), title: CAT[m.category] ?? 'Agent braucht deine Entscheidung', question: `„${String(m.inbound ?? '').slice(0, 180)}“`, action: { label: 'Vorgang öffnen', href: `/agenten/vorgang/${m.thread_id}` }, priority: m.category === 'preisanfrage' ? 13 : 14 });
 
   // 5. Projektschritte (Fragen, Freigaben, Aufgaben)
   for (const p of projects.filter((x) => !['archiviert', 'beendet'].includes(x.phase) && x.client_status !== 'archiviert')) {

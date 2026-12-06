@@ -171,3 +171,13 @@ describe('6 · Budgetlimit, Anbieterausfall, Projektende, Trennung der Projekte'
     expect(await getAsset(ctx, muster, dAsset.id)).toBeNull();
   });
 });
+
+import { passesFactGuard } from '../src/domain/textgen';
+describe('Faktenwächter', () => {
+  it('verwirft erfundene Zahlen und Preise', () => {
+    const facts = { 'kampagne.gutachtenart': 'Verkehrswertgutachten', region: 'Bochum' };
+    expect(passesFactGuard('Verkehrswertgutachten in Bochum – jetzt anfragen', facts, 'ImmoCheck NRW')).toBe(true);
+    expect(passesFactGuard('Gutachten ab 499 € in 48 Stunden', facts, 'ImmoCheck NRW')).toBe(false);
+    expect(passesFactGuard('Kostenlose Erstberatung', facts, 'ImmoCheck NRW')).toBe(false);
+  });
+});

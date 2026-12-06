@@ -24,6 +24,7 @@ settings.get('/einstellungen', async (c) => {
         <a href="/einstellungen" class="on">Agentur</a>
         <a href="/einstellungen/integrationen">Integrationen</a>
         <a href="/einstellungen/aktionen">Externe Aktionen</a>
+        <a href="/agenten/konsole">Agenten-Konsole</a>
         <a href="/agentenkatalog">KI-Agenten</a>
         {ctx.demo ? <a href="/demo">Demo</a> : null}
       </div>
@@ -195,9 +196,22 @@ settings.get('/export.json', async (c) => {
   const ctx = ctxOf(c);
   const tables = ['clients', 'projects', 'contacts', 'services', 'project_services', 'facts', 'steps', 'client_requests', 'notes', 'assets', 'doc_requests', 'offers', 'invoices', 'payments', 'expenses', 'time_entries', 'ad_accounts', 'campaigns', 'creatives', 'ad_stats', 'optimization_log', 'leads', 'lead_events', 'handoffs', 'outbox', 'inbox_items', 'audit_log', 'content_posts', 'agents', 'agent_config_versions', 'agent_threads', 'agent_messages', 'usage_records', 'bookings', 'reminders', 'closeout'];
   const out: Record<string, unknown[]> = {};
-  for (const t of tables) out[t] = (await ctx.db.prepare(`SELECT * FROM ${t}`).all()).results;
-  await audit(ctx, null, 'inhaber', 'export_erstellt');
-  return new Response(JSON.stringify({ exportiert: new Date().toISOString(), daten: out }, null, 1), { headers: { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="leadcraft-export.json"' } });
+  const pid = c.req.query('projekt');
+  for (const t of tables) {
+    if (!pid) {
+      out[t] = (await ctx.db.prepare(`SELECT * FROM ${t}`).all()).results;
+      continue;
+    }
+    // Projektexport: nur Daten dieses Projekts
+    const cols = (await ctx.db.prepare(`PRAGMA table_info(${t})`).all<{ name: string }>()).results.map((r) => r.name);
+    if (t === 'projects') out[t] = (await ctx.db.prepare(`SELECT * FROM projects WHERE id=?`).bind(pid).all()).results;
+    else if (t === 'clients') out[t] = (await ctx.db.prepare(`SELECT * FROM clients WHERE id=(SELECT client_id FROM projects WHERE id=?)`).bind(pid).all()).results;
+    else if (cols.includes('project_id')) out[t] = (await ctx.db.prepare(`SELECT * FROM ${t} WHERE project_id=?`).bind(pid).all()).results;
+    else if (cols.includes('agent_id')) out[t] = (await ctx.db.prepare(`SELECT * FROM ${t} WHERE agent_id IN (SELECT id FROM agents WHERE project_id=?)`).bind(pid).all()).results;
+    else if (cols.includes('invoice_id')) out[t] = (await ctx.db.prepare(`SELECT * FROM ${t} WHERE invoice_id IN (SELECT id FROM invoices WHERE project_id=?)`).bind(pid).all()).results;
+  }
+  await audit(ctx, pid ?? null, 'inhaber', 'export_erstellt');
+  return new Response(JSON.stringify({ exportiert: new Date().toISOString(), daten: out }, null, 1), { headers: { 'content-type': 'application/json', 'content-disposition': `attachment; filename="leadcraft-export${pid ? '-' + pid : ''}.json"` } });
 });
 
 // ---------------- Demo ----------------
@@ -247,9 +261,9 @@ settings.get('/demo', async (c) => {
         <ol class="small">
           <li><b>Fotos fehlen:</b> Heute → Frage zu Daniel beantworten, bis „Für den Bildtest fehlen zwei freigegebene Motive“ erscheint → „Bei Daniel anfragen“ → speichern. App schließen, hier „+1 Tag“, dann über den Upload-Link (Kundenanfrage) oder „Unterlagen“ Fotos hochladen → Vorschau entsteht von selbst.</li>
           <li><b>Budgetentscheidung:</b> Test freigeben → Kampagne → „+3 Tage simulieren“ (zu wenig Daten → „Weiter beobachten“) → „+7 Tage“ und „Rückmeldungen eintragen“ → Motiv B wird bevorzugt, obwohl es weniger Formulare hat.</li>
-          <li><b>Mehrfamilienhaus-Anruf:</b> <a href="/agenten/konsole">Agenten-Konsole</a> → Testanruf „Mehrfamilienhaus“ → nur dein Posteingang erhält die Rückrufbitte; Daniel erst nach deiner Weiterleitung.</li>
+          <li><b>Mehrfamilienhaus-Anruf:</b> <a href="/agenten/konsole">Agenten-Konsole</a> → Telefonassistenz von ImmoCheck wählen, Text z. B. „Ich habe ein Mehrfamilienhaus geerbt und brauche eine Bewertung, bitte Rückruf“ → nur dein Posteingang erhält die Rückrufbitte; Daniel erst nach deiner Weiterleitung.</li>
           <li><b>Unbekannter Preis:</b> Agenten-Konsole → E-Mail „Was kostet ein Gutachten?“ → Vorgang landet bei dir, kein Betrag wird erfunden.</li>
-          <li><b>Doppelte Buchung, Monatslauf, später Abschluss:</b> Agenten-Konsole (Termin doppelt) · Rechnungen → Monatslauf zweimal · Posteingang → alte Anfrage auf „Auftrag gewonnen“.</li>
+          <li><b>Doppelte Buchung, Monatslauf, später Abschluss:</b> ImmoCheck → KI-Agenten → Terminassistenz: denselben Termin zweimal buchen · Rechnungen → Monatslauf zweimal · Posteingang → alte Anfrage auf „Auftrag gewonnen“.</li>
           <li><b>Budgetlimit, Ausfall, Projektende:</b> Simulieren bis Budget aufgebraucht · Meta-Ausfall oben anhaken · Projekt → Abschluss. Musterdach bleibt unberührt.</li>
         </ol>
       </div>

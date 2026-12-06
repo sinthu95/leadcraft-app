@@ -52,7 +52,7 @@ function fill(t: string, v: Record<string, string>) {
   return t.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k] ?? '');
 }
 
-async function agencyHeader(ctx: Ctx) {
+export async function agencyHeader(ctx: Ctx) {
   return {
     brand: (await getSetting(ctx, 'agentur.name')) ?? 'S&S Leadcraft',
     sub: (await getSetting(ctx, 'agentur.adresse')) ?? '[Anschrift der Agentur unter Einstellungen hinterlegen]',
@@ -327,7 +327,7 @@ export async function monthlyBillingRun(ctx: Ctx, period: string = monthKey(addD
   return results;
 }
 
-async function buildMonthlyInvoice(ctx: Ctx, pid: string, period: string): Promise<string | null> {
+export async function buildMonthlyInvoice(ctx: Ctx, pid: string, period: string): Promise<string | null> {
   const f = confirmed(await getFacts(ctx, pid));
   const [y, m] = period.split('-').map(Number);
   const start = `${period}-01`;
@@ -355,7 +355,7 @@ async function buildMonthlyInvoice(ctx: Ctx, pid: string, period: string): Promi
 
 const UNIT_METRIC: Record<string, string> = { Minuten: 'telefon_minuten', Nachrichten: 'nachrichten', Gespräche: 'chats', Termine: 'termine', Vorgänge: 'dokumente' };
 
-async function usageLines(ctx: Ctx, pid: string, s: any, period: string): Promise<InvoiceItem[]> {
+export async function usageLines(ctx: Ctx, pid: string, s: any, period: string): Promise<InvoiceItem[]> {
   const type = s.service_code.replace('agent_', '');
   const agent = await ctx.db.prepare(`SELECT * FROM agents WHERE project_id=? AND type=?`).bind(pid, type).first<any>();
   if (!agent) return [];

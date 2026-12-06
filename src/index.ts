@@ -13,6 +13,8 @@ import { projects } from './routes/projects';
 import { campaign } from './routes/campaign';
 import { billing } from './routes/billing';
 import { settings } from './routes/settings';
+import { ops } from './routes/operations';
+import { agents } from './routes/agents';
 import { runScheduled } from './jobs';
 
 const PUBLIC = [/^\/login$/, /^\/einrichtung$/, /^\/u\//, /^\/f\//, /^\/lp\//, /^\/api\/inbound\//, /^\/chat\//, /^\/manifest\.webmanifest$/, /^\/favicon\.ico$/];
@@ -54,6 +56,8 @@ app.route('/', projects);
 app.route('/', campaign);
 app.route('/', billing);
 app.route('/', settings);
+app.route('/', ops);
+app.route('/', agents);
 
 app.notFound((c) => c.text('Seite nicht gefunden', 404));
 app.onError((err, c) => {
